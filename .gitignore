@@ -24,3 +24,5 @@ reports/
 # IDE
 .vscode/
 .idea/
+
+!.env.example
