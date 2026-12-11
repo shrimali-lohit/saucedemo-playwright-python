@@ -58,20 +58,28 @@ class CheckoutPage(BasePage):
         logger.info("Checkout page heading: %s", heading)
         return heading
 
+    @staticmethod
+    def _fill_controlled_input(field: Locator, value: str) -> None:
+        """Wait for input visibility and fill reliably across React re-renders."""
+        field.wait_for(state="visible")
+        field.fill(value)
+        if field.input_value() != value:
+            field.fill(value)
+
     def enter_first_name(self, first_name: str) -> None:
         """Fill the first name input field."""
         logger.info("Entering first name: %s", first_name if first_name else "<empty>")
-        self.first_name_input.fill(first_name)
+        self._fill_controlled_input(self.first_name_input, first_name)
 
     def enter_last_name(self, last_name: str) -> None:
         """Fill the last name input field."""
         logger.info("Entering last name: %s", last_name if last_name else "<empty>")
-        self.last_name_input.fill(last_name)
+        self._fill_controlled_input(self.last_name_input, last_name)
 
     def enter_postal_code(self, postal_code: str) -> None:
         """Fill the postal code input field."""
         logger.info("Entering postal code: %s", postal_code if postal_code else "<empty>")
-        self.postal_code_input.fill(postal_code)
+        self._fill_controlled_input(self.postal_code_input, postal_code)
 
     def fill_checkout_information(
         self,
@@ -102,18 +110,21 @@ class CheckoutPage(BasePage):
 
     def get_product_names(self) -> list[str]:
         """Return product names listed on Checkout Step Two."""
+        self.summary_info.wait_for(state="visible")
         names = [text.strip() for text in self.product_names.all_inner_texts()]
         logger.info("Checkout product names (%d): %s", len(names), names)
         return names
 
     def get_product_prices(self) -> list[float]:
         """Return product prices listed on Checkout Step Two as floats."""
+        self.summary_info.wait_for(state="visible")
         prices = self.parse_prices(self.product_prices)
         logger.info("Checkout product prices (%d): %s", len(prices), prices)
         return prices
 
     def get_product_quantities(self) -> list[int]:
         """Return product quantities listed on Checkout Step Two as integers."""
+        self.summary_info.wait_for(state="visible")
         raw_quantities = [text.strip() for text in self.item_quantities.all_inner_texts()]
         quantities: list[int] = []
         for raw_qty in raw_quantities:

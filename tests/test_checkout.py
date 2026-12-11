@@ -205,6 +205,9 @@ def test_tc_checkout_007_verify_price_calculation(
         [name for name, _ in OVERVIEW_PRODUCTS],
     )
 
+    expect(checkout_page.page_heading).to_have_text("Checkout: Overview")
+    expect(checkout_page.overview_items).to_have_count(2)
+
     displayed_prices = checkout_page.get_product_prices()
     displayed_quantities = checkout_page.get_product_quantities()
     expected_item_total = round(

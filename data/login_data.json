@@ -1,0 +1,66 @@
+[
+  {
+    "test_case_id": "DDT_LOGIN_001",
+    "description": "Valid username and password",
+    "username": "standard_user",
+    "password": "secret_sauce",
+    "expected_outcome": "success",
+    "expected_error": null
+  },
+  {
+    "test_case_id": "DDT_LOGIN_002",
+    "description": "Invalid username",
+    "username": "invalid_user",
+    "password": "secret_sauce",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Username and password do not match any user in this service"
+  },
+  {
+    "test_case_id": "DDT_LOGIN_003",
+    "description": "Invalid password",
+    "username": "standard_user",
+    "password": "wrong_password",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Username and password do not match any user in this service"
+  },
+  {
+    "test_case_id": "DDT_LOGIN_004",
+    "description": "Locked out user",
+    "username": "locked_out_user",
+    "password": "secret_sauce",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Sorry, this user has been locked out."
+  },
+  {
+    "test_case_id": "DDT_LOGIN_005",
+    "description": "Empty username",
+    "username": "",
+    "password": "secret_sauce",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Username is required"
+  },
+  {
+    "test_case_id": "DDT_LOGIN_006",
+    "description": "Empty password",
+    "username": "standard_user",
+    "password": "",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Password is required"
+  },
+  {
+    "test_case_id": "DDT_LOGIN_007",
+    "description": "Non-existent username",
+    "username": "non_existent_user_999",
+    "password": "secret_sauce",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Username and password do not match any user in this service"
+  },
+  {
+    "test_case_id": "DDT_LOGIN_008",
+    "description": "Username with leading and trailing whitespace",
+    "username": " standard_user ",
+    "password": "secret_sauce",
+    "expected_outcome": "failure",
+    "expected_error": "Epic sadface: Username and password do not match any user in this service"
+  }
+]

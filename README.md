@@ -15,6 +15,9 @@ saucedemo-playwright-python/
 ├── config/
 │   ├── __init__.py
 │   └── settings.py
+├── data/
+│   ├── checkout_data.json
+│   └── login_data.json
 ├── pages/
 │   ├── __init__.py
 │   ├── base_page.py
@@ -22,13 +25,18 @@ saucedemo-playwright-python/
 │   ├── checkout_page.py
 │   ├── inventory_page.py
 │   └── login_page.py
+├── utils/
+│   ├── __init__.py
+│   └── test_data_loader.py
 ├── tests/
 │   ├── __init__.py
 │   ├── test_cart.py
 │   ├── test_checkout.py
+│   ├── test_checkout_data_driven.py
 │   ├── test_e2e_scenarios.py
 │   ├── test_inventory.py
 │   ├── test_login.py
+│   ├── test_login_data_driven.py
 │   └── test_negative_edge_cases.py
 └── reports/                  # Generated HTML reports & failure screenshots
     └── screenshots/
@@ -120,6 +128,35 @@ saucedemo-playwright-python/
 | `TC_NEG_007` | Checkout With Special Characters in Customer Information |
 | `TC_NEG_008` | Cancel Checkout and Return to Cart |
 
+## Data-Driven Testing Architecture (Phase 8.1)
+
+The framework separates external test inputs from test logic using JSON datasets, a shared loader utility, and Pytest parameterization:
+
+1. **JSON Datasets (`data/`):**
+   - `data/login_data.json`: Stores login scenarios with `test_case_id`, `description`, `username`, `password`, `expected_outcome` (`"success"` or `"failure"`), and `expected_error`.
+   - `data/checkout_data.json`: Stores checkout information scenarios with `test_case_id`, `description`, `first_name`, `last_name`, `postal_code`, `expected_outcome`, and `expected_error`.
+2. **Reusable Loader (`utils/test_data_loader.py`):**
+   - Resolves `data/` paths via `pathlib.Path` relative to the project root (no hardcoded absolute paths).
+   - Validates file existence (`FileNotFoundError`), JSON syntax (`ValueError` with line/column details), and required scenario keys (`load_test_cases`).
+3. **Pytest Parameterization (`@pytest.mark.parametrize`):**
+   - `tests/test_login_data_driven.py` and `tests/test_checkout_data_driven.py` load JSON scenarios at collection time and generate readable test IDs (`<test_case_id>-<description>`) so console output and `reports/report.html` identify every scenario individually.
+   - Each parameterized case runs in its own isolated function-scoped browser context and page.
+
+### Sample JSON Structure (`data/login_data.json`)
+
+```json
+[
+  {
+    "test_case_id": "DDT_LOGIN_001",
+    "description": "Valid username and password",
+    "username": "standard_user",
+    "password": "secret_sauce",
+    "expected_outcome": "success",
+    "expected_error": null
+  }
+]
+```
+
 ## Setup (VS Code Terminal — PowerShell)
 
 1. **Create and activate a virtual environment:**
@@ -135,10 +172,76 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-3. **Install Playwright Chromium browser:**
+3. **Install Playwright browsers (`chromium`, `firefox`, `webkit`):**
 
 ```powershell
-playwright install chromium
+python -m playwright install chromium
+python -m playwright install firefox
+python -m playwright install webkit
+```
+
+## Cross-Browser Testing (Phase 8.2)
+
+The framework supports **Chromium** (default), **Firefox**, and **WebKit** through `config/settings.py` (`BROWSER` env var) and the `--browser` Pytest CLI option in `conftest.py`.
+
+### Browser Selection Configuration
+
+- **CLI option (takes precedence):** `--browser=chromium`, `--browser=firefox`, or `--browser=webkit`
+- **Environment variable fallback:** `BROWSER=chromium|firefox|webkit` (defaults to `chromium`)
+- **Validation:** Unsupported browser names fail immediately with a `pytest.UsageError` listing the supported browsers (`chromium, firefox, webkit`).
+
+### Cross-Browser Execution Examples
+
+```powershell
+# Default execution (uses Chromium)
+pytest -v
+
+# Explicit Chromium
+pytest --browser=chromium -v
+
+# Firefox
+pytest --browser=firefox -v
+
+# WebKit
+pytest --browser=webkit -v
+
+# Data-driven suites on Firefox / WebKit
+pytest tests/test_login_data_driven.py --browser=firefox -v
+pytest tests/test_checkout_data_driven.py --browser=webkit -v
+
+# Combined with headed mode and slow motion
+pytest tests/test_login.py -k "TC_LOGIN_001" --browser=firefox --headed --slow-mo=500 -v
+```
+
+### Browser-Specific Troubleshooting
+
+- **`Executable doesn't exist` / failed browser launch:** Run `python -m playwright install <browser>` (e.g., `python -m playwright install firefox` or `python -m playwright install webkit`) inside your active virtual environment.
+- **Unsupported browser error:** Only `chromium`, `firefox`, and `webkit` are supported; check spelling or `BROWSER` env var overrides.
+- **WebKit / Firefox rendering differences on Windows:** Use `--headed --slow-mo=500` on a single test to inspect browser rendering visually; failure screenshots in `reports/screenshots/` capture the exact failing state per browser run.
+
+## Parallel Test Execution (Phase 8.3)
+
+The framework supports parallel execution via `pytest-xdist` (`-n <workers>`):
+
+- **Worker Isolation:** Each worker process launches its own Playwright browser instance, while every test uses an isolated function-scoped `BrowserContext` and `Page`.
+- **Read-Only Data:** JSON datasets (`data/*.json`) and frozen `Settings` / `TestCredentials` remain strictly read-only with no shared mutable state across tests.
+- **Collision-Free Failure Screenshots:** Screenshot filenames include browser, xdist worker ID (`gw0`, `gw1`, `main`), sanitized node ID, microsecond timestamp, and a short UUID suffix.
+- **Per-Browser HTML Reports:** By default, reports are generated per browser (`reports/report_chromium.html`, `reports/report_firefox.html`, `reports/report_webkit.html`) by the xdist controller process.
+
+### Parallel Execution Examples
+
+```powershell
+# 2 workers on Chromium
+pytest -n 2 --browser=chromium -v
+
+# 4 workers on Firefox
+pytest -n 4 --browser=firefox -v
+
+# 2 workers on WebKit
+pytest -n 2 --browser=webkit -v
+
+# Auto-detect CPU worker count
+pytest -n auto --browser=chromium -v
 ```
 
 ## Running Tests
@@ -181,6 +284,19 @@ Run only login-marked tests:
 pytest -m login
 ```
 
+Run only data-driven tests (login + checkout):
+
+```powershell
+pytest -m data_driven
+pytest tests/test_login_data_driven.py tests/test_checkout_data_driven.py -v
+```
+
+Run the full regression suite (all 61 tests):
+
+```powershell
+pytest -v
+```
+
 Run a specific test case:
 
 ```powershell
@@ -200,5 +316,9 @@ pytest
 
 ## Viewing Reports & Failure Screenshots
 
-- **HTML Execution Report:** `reports/report.html` (self-contained single-file report)
-- **Failure Screenshots:** `reports/screenshots/` (captured automatically on test failure and embedded in the HTML report)
+- **HTML Execution Reports (Per Browser):**
+  - Chromium: `reports/report_chromium.html`
+  - Firefox: `reports/report_firefox.html`
+  - WebKit: `reports/report_webkit.html`
+  - *(Override anytime with `--html=reports/custom_report.html`.)*
+- **Failure Screenshots:** `reports/screenshots/` (worker-safe unique PNG filenames captured automatically on failure and embedded in the consolidated HTML report)

@@ -47,12 +47,14 @@ class InventoryPage(BasePage):
 
     def get_product_names(self) -> list[str]:
         """Return the list of product names in their current display order."""
+        self.inventory_list.wait_for(state="visible")
         names = [text.strip() for text in self.product_names.all_inner_texts()]
         logger.info("Collected %d product names: %s", len(names), names)
         return names
 
     def get_product_prices(self) -> list[float]:
         """Return product prices as floats in their current display order."""
+        self.inventory_list.wait_for(state="visible")
         prices = self.parse_prices(self.product_prices)
         logger.info("Collected %d product prices: %s", len(prices), prices)
         return prices

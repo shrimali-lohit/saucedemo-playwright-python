@@ -29,7 +29,9 @@ def inventory_page(page: Page, base_url: str) -> InventoryPage:
     login_page.open()
     login_page.login(credentials.standard_user, credentials.password)
     expect(page).to_have_url(f"{base_url}inventory.html")
-    return InventoryPage(page)
+    inv_page = InventoryPage(page)
+    expect(inv_page.inventory_list).to_be_visible()
+    return inv_page
 
 
 def test_tc_neg_001_login_non_existent_username(
